@@ -188,3 +188,60 @@ async def test_checkin_to_show_missing_info():
             await client.checkin_to_show(episode_season=1, episode_number=1)
 
         assert "Either show_id or show_title must be provided" in str(exc_info.value)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("show_id", "expected_ids"),
+    [
+        ("188205", {"trakt": 188205}),
+        ("from", {"slug": "from"}),
+        ("tt9813792", {"imdb": "tt9813792"}),
+    ],
+)
+async def test_checkin_to_show_sends_typed_show_ids(
+    show_id: str, expected_ids: dict[str, str | int]
+):
+    """ids.trakt must be an integer; slugs and IMDB IDs use their own keys.
+
+    Trakt answers HTTP 400 invalid_request_body when a slug is sent as ids.trakt.
+    """
+    mock_response = Mock()
+    mock_response.json.return_value = {
+        "id": 1,
+        "watched_at": "2026-12-01T14:21:11.000Z",
+        "sharing": {},
+    }
+    mock_response.raise_for_status = Mock()
+
+    with (
+        patch("httpx.AsyncClient") as mock_client,
+        patch("dotenv.load_dotenv"),
+        patch.dict(
+            os.environ,
+            {"TRAKT_CLIENT_ID": "test_id", "TRAKT_CLIENT_SECRET": "test_secret"},
+        ),
+    ):
+        mock_instance = Mock()
+        mock_instance.post = AsyncMock(return_value=mock_response)
+        mock_instance.get = AsyncMock()
+        mock_instance.aclose = AsyncMock()
+        mock_client.return_value = mock_instance
+
+        client = CheckinClient()
+        client.auth_token = TraktAuthToken(
+            access_token="test_token",
+            refresh_token="test_refresh",
+            expires_in=7200,
+            created_at=int(time.time()),
+            scope="public",
+            token_type="bearer",
+        )
+
+        await client.checkin_to_show(
+            show_id=show_id, episode_season=3, episode_number=9
+        )
+
+        body = mock_instance.post.call_args.kwargs["json"]
+        assert body["show"] == {"ids": expected_ids}
+        assert body["episode"] == {"season": 3, "number": 9}

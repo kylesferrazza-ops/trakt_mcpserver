@@ -15,6 +15,7 @@ from config.mcp.descriptions import (
 )
 from models.formatters.checkin import CheckinFormatters
 from server.base import ToolErrors
+from utils.api.errors import MCPError
 
 logger = logging.getLogger("trakt_mcp")
 
@@ -100,6 +101,10 @@ async def checkin_to_show(
 
         # Format the response
         return CheckinFormatters.format_checkin_response(response)
+    except MCPError:
+        # Already a structured Trakt error (400/404/409/429...): pass it
+        # through so the caller sees the real status and message.
+        raise
     except Exception as e:
         # Convert any unexpected errors to structured MCP errors
         raise ToolErrors.handle_unexpected_error(

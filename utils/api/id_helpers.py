@@ -5,6 +5,24 @@ from typing import Literal
 ItemType = Literal["movies", "shows"]
 
 
+def build_trakt_ids(item_id: str) -> dict[str, str | int]:
+    """Build a Trakt ``ids`` object from a Trakt ID, slug, or IMDB ID.
+
+    Trakt requires ``ids.trakt`` to be an integer; a slug or IMDB ID sent
+    there is rejected with HTTP 400 ``invalid_request_body``.
+
+    Raises:
+        ValueError: If item_id is empty.
+    """
+    if not item_id:
+        raise ValueError("item_id cannot be empty")
+    if item_id.isdigit():
+        return {"trakt": int(item_id)}
+    if item_id.startswith("tt"):
+        return {"imdb": item_id}
+    return {"slug": item_id}
+
+
 def build_trakt_id_object(
     item_id: str, item_type: ItemType
 ) -> dict[str, list[dict[str, dict[str, str | int]]]]:
@@ -22,14 +40,4 @@ def build_trakt_id_object(
     Raises:
         ValueError: If item_id is empty.
     """
-    if not item_id:
-        raise ValueError("item_id cannot be empty")
-
-    if item_id.isdigit():
-        id_obj: dict[str, str | int] = {"trakt": int(item_id)}
-    elif item_id.startswith("tt"):
-        id_obj = {"imdb": item_id}
-    else:
-        id_obj = {"slug": item_id}
-
-    return {item_type: [{"ids": id_obj}]}
+    return {item_type: [{"ids": build_trakt_ids(item_id)}]}

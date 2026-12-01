@@ -7,6 +7,7 @@ from models.checkin import TraktCheckin
 from models.types import CheckinResponse
 from utils.api.error_types import AuthenticationRequiredError
 from utils.api.errors import handle_api_errors
+from utils.api.id_helpers import build_trakt_ids
 
 from ..auth import AuthClient
 
@@ -53,16 +54,13 @@ class CheckinClient(AuthClient):
         if not show_id and not show_title:
             raise ValueError("Either show_id or show_title must be provided")
 
-        # Prepare show data
-        show_data: dict[str, Any] = (
-            {"ids": {}} if not show_title else {"title": show_title}
-        )
-
-        # Add show ID if provided
+        # Prepare show data. Trakt needs ids.trakt as an integer, so route
+        # slugs and IMDB IDs to their own keys instead of ids.trakt.
+        show_data: dict[str, Any] = {}
+        if show_title:
+            show_data["title"] = show_title
         if show_id:
-            if "ids" not in show_data:
-                show_data["ids"] = {}
-            show_data["ids"]["trakt"] = show_id
+            show_data["ids"] = build_trakt_ids(show_id)
 
         # Add year if provided
         if show_year:
